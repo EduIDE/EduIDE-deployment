@@ -73,7 +73,7 @@ IDs of retired and replaced tests are not reused. The new plan has gaps in the n
 | API-03 | API-03 | changed | `POST /sessions`, data Secret with ownerReference, owner from the token |
 | API-04 | API-04 | changed | `persistence: volume` creates a deterministic workspace; relaunch is idempotent (200); persistent sessions are always `cold` |
 | API-05 | API-05 | changed | `DELETE /sessions/{name}` returns 204; second call 204 or 404 (record) |
-| API-06 | API-06 | changed | deleting a workspace in use is 409 `workspace-in-use` |
+| API-06 | API-06 | changed | deleting a workspace with a running session is 204 and stops the session |
 | API-07 | API-07 | changed | 403 or 404 must be identical for foreign and non-existing names; no performance or config endpoints |
 | API-08 | API-08 | changed | `session-limit-reached` (default limit 3) with `sessions`, no service restart needed; failed sessions do not count |
 | API-09 | API-09 | changed | `template-not-found`, `unknown-key`, `invalid-input`, `persistence-not-allowed`, `payload-too-large` (8 KiB), no stack traces |

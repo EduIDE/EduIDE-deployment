@@ -56,8 +56,8 @@ Expect: 204 the first time; the second call is 204 or a 404 Problem with `not-fo
 ### API-06 Workspaces: list, create, delete
 Safety: test-only
 Needs: browser token.
-Steps: `GET /workspaces`, `POST /workspaces {template, display:{title:'ft api'}}`, start a session on it, `DELETE /workspaces/<name>` (in use), stop the session, `DELETE` again, `DELETE` once more.
-Expect: the list contains only the caller's workspaces; create returns 201 with phase Pending or Ready; deleting while a session runs returns 409 with `workspace-in-use`; after the session ended the delete returns 204 and the PVC disappears; the third delete is 404 `not-found`. The operator pod does not restart (`restartCount` unchanged).
+Steps: `GET /workspaces`, `POST /workspaces {template, display:{title:'ft api'}}`, start a session on it, `DELETE /workspaces/<name>` while the session runs, `DELETE` again.
+Expect: the list contains only the caller's workspaces; create returns 201 with phase Pending or Ready; deleting while a session runs returns 204 and stops that session first (`workspace-in-use` is unused for this call); the PVC disappears and the session is gone; the second delete is 404 `not-found`. The operator pod does not restart (`restartCount` unchanged).
 
 ### API-07 Owner checks
 Safety: test-only
