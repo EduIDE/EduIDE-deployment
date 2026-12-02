@@ -18,10 +18,10 @@ Sources (EduIDE-control-plane, state of branch `git-accounts`, commit `b8f306b`)
 - Preflight: `POST /api/v1/git/preflight` `{gitUri}` answers `ok`, `connect`, `no-access`, `not-a-provider` or `unknown`. One `GET info/refs` to the provider with a 3 second timeout, never follows a redirect. Any failure of the request never blocks a launch. A URL with credentials (Artemis) is not sent.
 - Template picker: a link with `gitUri` and a missing or unknown `appDef` shows the repository and the listed templates whose `injectableKeys` contain `GIT_URI`. It never forwards `artemisUrl` or an Artemis token.
 - Commit identity: for a launch with a `GIT_URI` on a provider host where the user has an account with a stored no-reply address, `GIT_USER` is the display name (login when empty) and `GIT_MAIL` the no-reply address, only for keys the template takes from the token. GitHub Enterprise Server stores no address, so the identity provider values stay. Otherwise the launch data stays as before.
-- Limits: connect, callback, preflight and approval calls are rate limited per user (the launch rate, own buckets). The git-proxy allows 100 requests per second per client IP (burst 400, then 429), 16 requests at the same time per instance (an `ERR` line says so) and cancels a request that moves no byte for 5 minutes (idle deadline, not total time). The authorize call allows 10 per second per instance (burst 30), and the token is checked before the limiter is charged.
+- Limits: connect, callback, disconnect, preflight and approval calls are rate limited per user (the launch rate, own buckets); the disconnect shares the per-user launch rate; listing is not limited. The git-proxy allows 100 requests per second per client IP (burst 400, then 429), 16 requests at the same time per instance (an `ERR` line says so) and cancels a request that moves no byte for 5 minutes (idle deadline, not total time). The authorize call allows 10 per second per instance (burst 30), and the token is checked before the limiter is charged.
 - Repository path rule (`gitapi.CanonicalRepo`): 2 to 10 segments of letters, digits and `._~-`; no segment starts with a dot (so no `.git` directory, no `..`); `.git` only as the suffix of the last segment; no name that still ends in `.git` after one suffix is cut. The upstream path is built from the authorised repository, never from the request path.
 - The git-proxy serves `info/refs`, `git-upload-pack` and `git-receive-pack` only. Git LFS paths answer 501 with "Git LFS is not supported through EduIDE.". Everything else is 404. It follows no redirect and talks only to provider hosts over HTTPS.
-- Network (NetworkPolicies of the release): `session-to-git-proxy` (session pods to `git-proxy` :8080, a pod selector rule of its own), `git-proxy` (ingress from session pods and the metrics scrape; egress DNS, the service :8083, HTTPS to the internet without private ranges), `service-internal` (the service port 8083 accepts only `git-proxy`). The `git-proxy` pod has no service account token and mounts no Secret. The service Role gets `list`, `update`, `patch` on Secrets only with providers.
+- Network (NetworkPolicies of the release): `session-to-git-proxy` (session pods to `git-proxy` :8080, a pod selector rule of its own), `git-proxy` (ingress from session pods and the metrics scrape; egress DNS, the service :8083, HTTPS to the internet without private ranges), `service-internal` (the service port 8083 accepts only `git-proxy`). The `git-proxy` pod has no service account token and mounts exactly one Secret, the proxy token `<release>-git-proxy-token` (key `token`, also mounted into the service, both read the file on each call); it has no account key and no token store. The service Role gets `list`, `update`, `patch` on Secrets only with providers.
 - The idle warm instances are replaced after a change of the Git settings: the agent env (`AGENT_GIT_PROXY_URL`, `AGENT_GIT_HOSTS`, `AGENT_GIT_LANDING_URL`) is part of the spec hash, but only when there is at least one provider and a proxy URL (`internal/controller/build.go`: `gitEnv`, `specHash`; unit tests `TestSpecHashCoversGitSettings`, `TestSpecHashWithoutGitIsUnchanged`). Providers without a proxy URL change nothing. Without providers the hash equals the formula from before the feature, so an upgrade that changes nothing else replaces no idle instance (GIT-13). Claimed pods are never replaced and keep the hosts they started with.
 - Two Keycloak clients (install guide): the landing page client is public with PKCE S256 and has redirect URIs on the service host only. The gateway client is confidential with exact redirect URIs for the instance and webview host. `oidc.gatewayClientID` is never in `oidc.clientIDs`.
 - Scorpio (the IDE's Git integration) shows the remote message of a refused Git command with an "Open" button, offers "Retry" after connecting, and a restarted session reuses the workspace from Scorpio 3.5.0 (EduIDE/scorpio PR 239).
@@ -65,8 +65,8 @@ Expect: exit code 1 and no output for the first command, 0 for the second, no `A
 ### GIT-10 Objects of the feature
 Safety: prod-safe
 Automated: go `feature is on`
-Steps: with one provider configured: `k get deploy,svc,pdb,networkpolicy -l app.kubernetes.io/component=git-proxy`; `k get networkpolicy` (names); `k get secret -l eduide.github.io/component=git-account` (names and count only); `k get secret <key secret>` (existence only, never the data; the name is `<release>-git-accounts-key` unless `gitAccounts.encryptionKey.secretName` overrides it); `k get svc $P-service -o jsonpath='{.spec.ports[*].name}'`; `k get role $P-service -o json | jq '[.rules[] | select(.resources | index("secrets")) | .verbs]'`.
-Expect: `git-proxy` Deployment with 2 ready replicas and a PodDisruptionBudget (`maxUnavailable 1`); a ClusterIP Service; no HTTPRoute or Ingress for it; NetworkPolicies `session-to-git-proxy`, `git-proxy` and `service-internal` exist; the key Secret (default or configured name) exists; the service has the internal port (8083); the service Role has `list`, `update` and `patch` on Secrets; the `git-proxy` pod spec has `automountServiceAccountToken: false` and no Secret volume.
+Steps: with one provider configured: `k get deploy,svc,pdb,networkpolicy -l app.kubernetes.io/component=git-proxy`; `k get networkpolicy` (names); `k get secret -l eduide.github.io/component=git-account` (names and count only); `k get secret <key secret>` (existence only, never the data; the name is `<release>-git-accounts-key` unless `gitAccounts.encryptionKey.secretName` overrides it); `k get secret <release>-git-proxy-token` (existence only, unless `gitAccounts.proxyToken.secretName` overrides it); `k get deploy $P-service -o json | jq '[.spec.template.spec.volumes[] | tostring | select(contains("proxy-token"))] | length'`; `k get svc $P-service -o jsonpath='{.spec.ports[*].name}'`; `k get role $P-service -o json | jq '[.rules[] | select(.resources | index("secrets")) | .verbs]'`.
+Expect: `git-proxy` Deployment with 2 ready replicas and a PodDisruptionBudget (`maxUnavailable 1`); a ClusterIP Service; no HTTPRoute or Ingress for it; NetworkPolicies `session-to-git-proxy`, `git-proxy` and `service-internal` exist; the key Secret (default or configured name) exists; the service has the internal port (8083); the service Role has `list`, `update` and `patch` on Secrets; the `git-proxy` pod spec has `automountServiceAccountToken: false` and exactly one Secret volume (a projection of the proxy token key `token` only, no account key, no token store); the proxy token Secret exists and the service Deployment mounts it too.
 
 ### GIT-11 Proxy is not reachable from outside or from foreign pods
 Safety: test-only
@@ -78,7 +78,8 @@ Expect: outside: the landing page's HTML for the first (a route of the SPA), 401
 Safety: test-only, disruptive
 Automated: unit (config validation)
 Steps: `helm template` (dry run, no install) with a duplicate provider name, a duplicate host, an unknown `type`, and a host with a path.
-Expect: schema or config validation fails with a message that names the field. Nothing is installed.
+Then, with providers configured, `helm template` with `--set networkPolicy.enabled=false`, again with `--set networkPolicy.enabled=false --set networkPolicy.allowDisabledWithGit=true`, and with `--set-string networkPolicy.allowDisabledWithGit=false`.
+Expect: schema or config validation fails with a message that names the field. Nothing is installed. With `networkPolicy.enabled=false` the render fails with a message naming NetworkPolicy; with `allowDisabledWithGit=true` it renders (no Git NetworkPolicies); `--set-string networkPolicy.allowDisabledWithGit=false` fails schema validation (a string is not a boolean).
 
 ### GIT-13 Idle warm instances follow the Git settings
 Safety: test-only, disruptive
@@ -382,7 +383,7 @@ Expect: 401, no upstream request (no line in the provider's access, the proxy lo
 Safety: test-only
 Automated: go `foreign pods cannot reach git-proxy or the internal port of the service`
 Steps: from the IDE container `curl -m 5` the service's internal port 8083 (`/internal/v1/git/authorize`), with the CNI enforcing policies.
-Expect: timeout (exit code 28). If it answers, 401 is the second line of defence: record the missing enforcement as a finding.
+Expect: timeout (exit code 28). If it answers, the proxy token check (403 without it) is the second line of defence: record the missing enforcement as a finding.
 
 ### GIT-54 Token store content
 Safety: prod-safe
@@ -421,6 +422,18 @@ Steps: `k get cm $P-config -o json | jq -r '.data["config.yaml"]' | yq -o json |
 Expect: `overlap` is `false`, the gateway client id differs from the landing page client id and from every entry of `clientIDs`, the SecurityPolicy names the gateway client. Record each Keycloak setting as confirmed by the realm owner or `blocked`. This is a configuration check only (the agent cannot test the Keycloak side). Its weight depends on the installation:
 - Feature off (no providers): an overlap is a recorded finding, not a blocker. Test2 uses one client (`eduide`) for the gateway and the API (run of 2026-11-25), so the test reports a finding there.
 - Before repository approval or Git accounts are enabled on a production installation: an overlap is a failing precondition. With one client, script in the IDE origin can obtain an API token that approves repositories and uses accounts. Split the clients first; the install guide of the control plane describes both (`docs/operations/install.md` in EduIDE/EduIDE-control-plane PR 33): create a confidential gateway client, set `oidc.gatewayClientID` to it, keep it out of `oidc.clientIDs`.
+
+### GIT-62 Proxy token rotation without a restart
+Safety: test-only, disruptive
+Automated: none
+Needs: a test install with a provider and a connected account, `kubectl patch` rights on Secrets in the release namespace, an announced test environment. Never on production.
+Steps:
+1. Note the proxy token Secret `<release>-git-proxy-token` (name only, never print the value) and the pod names of `git-proxy` and the service. Start a baseline `git ls-remote` of `ft-private` in a session (works).
+2. Give the Secret a new value: `k patch secret <release>-git-proxy-token --type merge -p '{"stringData":{"token":"<new random value>"}}'` (generate the value locally, do not record it).
+3. Every 15 seconds for 3 minutes: an uncached Git request in the session (`git ls-remote` of `ft-private` at least 6 seconds after the previous one, so the decision cache cannot answer), and `eduide_gitproxy_requests_total` by `result` (git-proxy metrics port 9090). Read the git-proxy and service logs of the window.
+4. Check the pod names and `restartCount` of both deployments.
+Expect: the Git requests work again without a pod restart once both pods have the new file (kubelet sync, about 1 to 2 minutes). While the two pods disagree, uncached requests fail ("EduIDE cannot check your access right now"), the git-proxy counts them as `unavailable` (log `authorize call: status 403`), never as `denied`, and the service log has no rate-limit lines. Pod names and restart counts are unchanged.
+Cleanup: set the Secret back to a known value if the install needs the old one, or leave the new one on the test install.
 
 ## Browser extension
 
