@@ -1,0 +1,123 @@
+# The Artemis Online IDE on parma, on the Go control plane (EduIDE 3.x).
+#
+# A plain values file. The deploy runs:
+#   helm upgrade --install eduide ... -f cluster-defaults.yaml \
+#     -f environments/_base-go.yaml -f this file
+#
+# Storage class, node pool, Gateway class and the ACME contact come from
+# clusters/eduide.yaml. Derived from eduide.artemis.cit.tum.de, which served
+# this installation on the AET cluster; the differences are the hosts, parma's
+# address ranges and a pool cap that fits a single node.
+
+x-hosts: &hosts
+  service: eduide.aet.cit.tum.de
+  instance: instance.eduide.aet.cit.tum.de
+  webview: webview.instance.eduide.aet.cit.tum.de
+
+x-gateway: &gateway
+  name: eduide
+  namespace: eduide-prod
+  sectionName: ""
+  # Only the HTTPS listeners: sessions and pages are never served on the ACME :80 listeners.
+  port: 443
+
+x-keycloak: &keycloak
+  url: https://keycloak.aet.cit.tum.de/
+  realm: tum
+  clientId: eduide
+
+# Artemis sends the repository URL with the student's VCS token (Artemis#14702).
+templateDefaults:
+  gitUriAllowCredentials: true
+
+# The artemis editions are launched from Artemis and are not listed on the
+# landing page; the standalone editions are what a student picks there.
+templates:
+  # The cap is idle plus claimed instances of the pool. 100 rather than the 200
+  # the AET cluster carried: at the java limit of 3000M, a full pool is 300 GB,
+  # and parma has about 460 GiB for everything it runs.
+  java-17:
+    pool: {minIdle: 3, maxInstances: 100}
+  java-25:
+    pool: {minIdle: 3, maxInstances: 100}
+  c: {}
+  javascript: {}
+  python: {}
+  java-17-standalone: {}
+  java-25-standalone: {}
+  c-standalone: {}
+  javascript-standalone: {}
+  python-standalone: {}
+
+eduide-control-plane:
+  service:
+    # Three on one node buys no node redundancy, but keeps the service up
+    # through a rolling update, as it did on AET.
+    replicas: 3
+  config:
+    deployment: prod
+    hosts: *hosts
+    gateway: *gateway
+    sessionsPerUser: 10
+    oidc:
+      # The same client as the AET installation, so Keycloak needs only the new
+      # hosts added to it.
+      issuerURL: https://keycloak.aet.cit.tum.de/realms/tum
+      clientIDs: [eduide]
+      gatewayClientID: eduide
+    allowedHosts:
+    - github.com
+    - gitlab.com
+    - codeberg.org
+    # The hosts Artemis puts in repository URLs and ARTEMIS_URL.
+    - artemis.cit.tum.de
+    - artemis.tum.de
+    placement:
+      prepull: {enabled: true}
+  networkPolicy:
+    monitoringNamespace: cattle-monitoring-system
+    # parma uses public address ranges inside the cluster: its own address, pods
+    # 198.18.0.0/16 and services 198.19.0.0/16. Sessions have no business
+    # reaching any of them. Artemis sits outside and stays reachable.
+    sessionEgressExtraDeny: [131.159.88.106/32, 198.18.0.0/16, 198.19.0.0/16]
+  monitoring:
+    podMonitor: {enabled: true}
+    # The AlertmanagerConfig in eduide-system routes on this namespace (docs/monitoring-setup.md).
+    rules: {enabled: true, extraLabels: {namespace: eduide-system}}
+    # The dashboard ConfigMap would go to cattle-dashboards, outside the namespace the deploy
+    # credentials may write. Bootstrap ships the boards instead (version derived from the environments' charts).
+    dashboard: {enabled: false}
+  oidc:
+    # Set, so Envoy Gateway does not discover them through the OIDC upstream.
+    authorizationEndpoint: https://keycloak.aet.cit.tum.de/realms/tum/protocol/openid-connect/auth
+    tokenEndpoint: https://keycloak.aet.cit.tum.de/realms/tum/protocol/openid-connect/token
+    endSessionEndpoint: https://keycloak.aet.cit.tum.de/realms/tum/protocol/openid-connect/logout
+
+eduide-landing-page:
+  host: eduide.aet.cit.tum.de
+  gateway: *gateway
+  config:
+    title: Artemis Online IDE
+    keycloak: *keycloak
+  legal:
+    imprint:
+      markdown: |
+        # Imprint
+
+        Technische Universität München (TUM)
+        Boltzmannstrasse 3, 85748 Garching
+
+        Responsible: Prof. Dr. Stephan Krusche
+
+        Contact: support.aet@xcit.tum.de
+    privacy:
+      markdown: |
+        # Privacy
+
+        Controller: Technische Universität München (TUM), represented by
+        Prof. Dr. Stephan Krusche, Boltzmannstrasse 3, 85748 Garching,
+        support.aet@xcit.tum.de.
+
+        Data protection officer: datenschutz(at)tum.de.
+
+        Anonymised usage data from this installation is evaluated for research.
