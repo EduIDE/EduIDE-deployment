@@ -576,7 +576,14 @@ Expect: the terminal message with the link appears and works as in GIT-70. The I
 - What the agent answers for an unknown host (GIT-43): the ADR says only provider hosts, the exact status is not stated.
 - What Scorpio does with the credentials in an Artemis `GIT_URI` in a real IDE (ADR: not verified).
 - The Scorpio behaviour of GIT-91 to GIT-93 (message with "Open", "Retry", workspace reuse): taken from the brief for Scorpio 3.5.0 and EduIDE/scorpio PR 239, not from the control plane sources.
-- The poll route and field names of GIT-86 (the agent API at `api/agent/v1.yaml`), and that a nonexistent repository gives the approval message as a private one does.
-- The IDE notice of GIT-94 and GIT-95 (text and "Approve" button): taken from the control plane sources and CHANGELOG, not from the extension code.
 - The rate of the per-user limits (it is the launch rate, `rateLimit.launchesPerMinute`).
 - Whether the real extension strips the login cookies as GIT-58 expects in a real IDE (the e2e test checks the fake IDE).
+
+## Confirmed on test2 (2026-12-02, control plane `sha-869b977`, IDE images `pr-251-26c966a`)
+
+- GIT-86: the poll route is `GET /v1/session?approvals=1`; six distinct repositories give 4 `git-approval` notices, and a repository that does not exist gives the approval message as a private one does. Without `approvals=1` the poll holds none.
+- GIT-94: the IDE shows "Allow this session to read and push to <repository URL>?" with the button "Approve"; the button opens the approval page in a new tab, and the tab closes itself after "Allow".
+- GIT-95: with `eduide-session` 0.2.0 the IDE shows no notice; the terminal link works.
+- GIT-84: the link has `access=read`, a link edited to `access=write` shows "Read (clone and fetch)" and approves read only, the push is refused without a link.
+- GIT-68: the annotation is written at most once in 24 hours, so a before and after comparison on the same day proves nothing. Use the short `inactivityExpiry` variant of the steps.
+- Restoring `gitAccounts.approval.mode` (GIT-74, GIT-84): `helm upgrade --reuse-values --set ...approval=null` does not bring the default back, the rendered config keeps `mode: read`. Roll back to the revision from before the test (`helm rollback <release> <revision>`) or set the mode explicitly, then check the rendered ConfigMap.
