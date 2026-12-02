@@ -56,6 +56,11 @@ eduide-control-plane:
       admin: {rolePath: resource_access.eduide.roles, role: eduide-admin}
     admin:
       prometheusURL: http://rancher-monitoring-prometheus.cattle-monitoring-system:9090
+    # Git accounts feature test. The OAuth App "EduIDE-test2" belongs to the GitHub org EduIDE-test; its client
+    # secret lives in the Secret git-oauth (key github), created by hand in the namespace.
+    gitAccounts:
+      providers:
+      - {name: github, type: github, host: github.com, displayName: GitHub, clientID: Ov23libftY2Dyc5cE2lQ, clientSecretRef: {name: git-oauth, key: github}}
     allowedHosts:
     - github.com
     - gitlab.com
