@@ -2,7 +2,7 @@
 
 Server and browser module. A student connects a GitHub or GitLab account once on the landing page. The token stays in the control plane. Git in the session pod reaches a provider host through the agent (loopback) and the `git-proxy` Deployment, which adds the token. Design: `EduIDE-control-plane` ADR 0023 (`docs/adr/0023-git-accounts-and-git-proxy.md`).
 
-Sources (EduIDE-control-plane, state of branch `git-accounts`, commit `b8f306b`): ADR 0023, `docs/development/git-accounts.md`, `docs/operations/git-proxy.md`, `docs/operations/install.md`, `docs/api/README.md`, chart README of `eduide-control-plane`, `internal/gitapi/gitapi.go` (messages), `internal/gitaccount`, `internal/gitpolicy`, `internal/gitproxy`, `internal/agent/git.go`, `landing-page/src/git.ts`, `extensions/eduide-session/src/git.ts`, `test/e2e/git_test.go`, `test/e2e/auth_test.go`, `test/e2e/browser/git-accounts.spec.ts`.
+Sources (EduIDE-control-plane, state of branch `git-accounts`, commit `b8f306b`): ADR 0023, `docs/development/git-accounts.md`, `docs/operations/git-proxy.md`, `docs/operations/install.md`, `docs/api/README.md`, chart README of `eduide-control-plane`, `internal/gitapi/gitapi.go` (messages), `internal/gitaccount`, `internal/gitpolicy`, `internal/gitproxy`, `internal/agent/git.go`, `landing-page/src/git.ts`, `landing-page/src/components/GitRepositoryList.tsx`, `GitAccounts.tsx`, `GitApproval.tsx`, `extensions/eduide-session/src/git.ts`, `test/e2e/git_test.go`, `test/e2e/auth_test.go`, `test/e2e/browser/git-accounts.spec.ts`.
 
 ## Facts
 
@@ -12,14 +12,17 @@ Sources (EduIDE-control-plane, state of branch `git-accounts`, commit `b8f306b`)
 - Approvals: one Secret per session, `<session>-git-repos`, owned by the session, label `eduide.github.io/component=git-approvals`, no credential in it.
 - The IDE container holds no Git token and no instance token. Its global Git config maps `https://<provider host>/` to `http://127.0.0.1:8082/git/<provider host>/` (`insteadOf`), written by the `eduide-session` extension from `GET /v1/git/hosts`. The agent adds the instance name and token and forwards to the `git-proxy` Service (ports 8080 Git, 9090 metrics and health). The agent serves `/git/` only for a claimed instance (idle warm pod: 403) and only when the operator set `AGENT_GIT_PROXY_URL`, `AGENT_GIT_HOSTS` and `AGENT_GIT_LANDING_URL` (otherwise 404).
 - The credential rule: the user's token is used only for the repository the session was started with (`GIT_URI`) and for repositories the user approved for this session. Every other repository of a provider host is read anonymously (public repositories keep working) and never pushed to.
-- Repository approval: `gitAccounts.approval.mode` is `off`, `read` or `write` (default `write`), `maxPerSession` default 20. The git-proxy message for a refused repository is "This session may not use <host>/<repo> yet. Approve it here: <link>" (a push: "may not push to"). The link is `https://<hosts.service>/?session=<session>&approveRepo=<url-encoded https URL>&access=<read|write>`. With mode `off`, with a push in mode `read`, or without a connected account the old messages stay ("EduIDE uses your <displayName> account only for the repository this session was started with (<repo or none>). Start a session from <host>/<repo> to open it." and "Connect your <displayName> account to open this repository: <landing URL>"). Approving needs the EduIDE bearer token of the session owner, on the landing page, with a click.
+- Repository approval: `gitAccounts.approval.mode` is `off`, `read` or `write` (default `write`), `maxPerSession` default 20. The git-proxy message for a refused repository is "This session may not use <host>/<repo> yet. Approve it here: <link>" (a push: "may not push to"). The link is `https://<hosts.service>/?session=<session>&approveRepo=<url-encoded https URL>&access=<read|write>`; it carries `access=write`, or `access=read` in mode `read`. The page asks for what the mode allows and offers no choice, so an approval grants read and write in mode `write` and read only in mode `read`. "Allow" stays disabled for one second after the page shows or gets the focus. After "Allow" the page says "Approved. You can go back to the IDE and repeat the Git command." and closes its tab when the IDE opened it. With mode `off`, with a push in mode `read`, or without a connected account the old messages stay ("EduIDE uses your <displayName> account only for the repository this session was started with (<repo or none>). Start a session from <host>/<repo> to open it." and "Connect your <displayName> account to open this repository: <landing URL>"). Approving needs the EduIDE bearer token of the session owner, on the landing page, with a click.
+- Repository list: with a connected account the home page shows "Your repositories" (tag "Experimental"), `GET /git/providers/{name}/repositories?q=` per connected provider, merged, newest activity first, at most 100 rows, with a search field ("Search repositories"). A list of fewer than 100 entries is filtered in the page, a full one asks the service after 300 ms. GitHub has no name search there: the service filters the 300 most recently pushed repositories. A row opens `/?gitUri=<url>`, so the preflight and the template picker ("Open <repo>") stay the one start path. Without an account the section shows "Connect a Git account to see your repositories here and open them in EduIDE." and one "Connect <name>" button per provider. The route answers `git-not-connected` (409) without an account and `git-provider-error` (502) when the host fails. The token stays in the service, and the call is no use of the account for `inactivityExpiry` (`Manager.TokenWithoutUse`).
+- Accounts dialog: connect, state and disconnect are no section of the home page. The profile menu (avatar, top right) has the entry "Git accounts" when `GET /git/providers` lists providers. It opens the dialog "Git accounts" (tag "Experimental") with one row per provider: "Connect", or "Connected as <login>" with "Disconnect" (after a confirmation).
+- Approval from the IDE: the git-proxy sends the approval link in the response header `X-EduIDE-Git-Approve`. The agent removes it before git sees the answer and queues one notice of the kind `git-approval` (only for links that start with its landing page URL; `POST /v1/notify` refuses that kind). The terminal message with the link stays. With `eduide-session` 0.3.0 the IDE shows the notice ("Allow this session to read and push to <repo>?", or "... to read <repo>?" for `access=read`) with a button "Approve" that opens the link in a new tab. The agent keeps at most 4 pending approval notices and hands them only to a poll with `approvals=1`, which only 0.3.0 sends. Older images have the terminal link only. The page is deliberately not embedded in the IDE.
 - Timing: a connect takes effect within 3 seconds, a disconnect or a removed or lowered approval within 5 seconds (the git-proxy reuses an allowed answer for at most 5 seconds, a denial for 3).
 - Connect flow: no cookie. The provider redirects the browser to the landing page route `/git/callback`. The page reads `code` and `state` (or `error` and `state`), removes them from the address bar, logs in, and posts them with its bearer token to `POST /api/v1/git/callback`. The state is sealed (10 minute lifetime), PKCE S256 is used. The callback requires that the state owner equals the bearer owner. Problem codes: `git-invalid-state`, `git-state-expired`, `git-denied`, `git-provider-error`. A state is not single use. Two flows at once both succeed.
 - Preflight: `POST /api/v1/git/preflight` `{gitUri}` answers `ok`, `connect`, `no-access`, `not-a-provider` or `unknown`. One `GET info/refs` to the provider with a 3 second timeout, never follows a redirect. Any failure of the request never blocks a launch. A URL with credentials (Artemis) is not sent.
 - Template picker: a link with `gitUri` and a missing or unknown `appDef` shows the repository and the listed templates whose `injectableKeys` contain `GIT_URI`. It never forwards `artemisUrl` or an Artemis token.
 - Commit identity: for a launch with a `GIT_URI` on a provider host where the user has an account with a stored no-reply address, `GIT_USER` is the display name (login when empty) and `GIT_MAIL` the no-reply address, only for keys the template takes from the token. GitHub Enterprise Server stores no address, so the identity provider values stay. Otherwise the launch data stays as before.
-- Limits: connect, callback, disconnect, preflight and approval calls are rate limited per user (the launch rate, own buckets); listing is not limited. The git-proxy allows 100 requests per second per client IP (burst 400, then 429), 16 requests at the same time per instance (an `ERR` line says so) and cancels a request that moves no byte for 5 minutes (idle deadline, not total time). The authorize call allows 20 per second per instance (burst 100), and the token is checked before the limiter is charged.
-- Repository path rule (`gitapi.CanonicalRepo`): 2 to 10 segments of letters, digits and `._~-`; no segment starts with a dot (so no `.git` directory, no `..`); `.git` only as the suffix of the last segment; no name that still ends in `.git` after one suffix is cut. The upstream path is built from the authorised repository, never from the request path.
+- Limits: connect, callback, disconnect, preflight and approval calls are rate limited per user (the launch rate, own buckets), and so is the repository list. The git-proxy allows 100 requests per second per client IP (burst 400, then 429), 16 requests at the same time per instance (an `ERR` line says so) and cancels a request that moves no byte for 5 minutes (idle deadline, not total time). The authorize call allows 20 per second per instance (burst 100), and the token is checked before the limiter is charged.
+- Repository path rule (`gitapi.CanonicalRepo`): 2 to 10 segments of letters, digits and `._~-`; no segment is `.`, `..` or `.git` (a leading dot alone is valid, for example `org/.github`); `.git` only as the suffix of the last segment; no name that still ends in `.git` after one suffix is cut. The upstream path is built from the authorised repository, never from the request path.
 - The git-proxy serves `info/refs`, `git-upload-pack` and `git-receive-pack` only. Git LFS paths answer 501 with "Git LFS is not supported through EduIDE.". Everything else is 404. It follows no redirect and talks only to provider hosts over HTTPS.
 - Network (NetworkPolicies of the release): `session-to-git-proxy` (session pods to `git-proxy` :8080, a pod selector rule of its own), `git-proxy` (ingress from session pods and the metrics scrape; egress DNS, the service :8083, HTTPS to the internet without private ranges), `service-internal` (the service port 8083 accepts only `git-proxy`). The `git-proxy` pod has no service account token and mounts exactly one Secret, the proxy token `<release>-eduide-control-plane-git-proxy-token` (key `token`, also mounted into the service, both read the file on each call); it has no account key and no token store. The service Role gets `list`, `update`, `patch` on Secrets only with providers.
 - The idle warm instances are replaced after a change of the Git settings: the agent env (`AGENT_GIT_PROXY_URL`, `AGENT_GIT_HOSTS`, `AGENT_GIT_LANDING_URL`) is part of the spec hash, but only when there is at least one provider and a proxy URL (`internal/controller/build.go`: `gitEnv`, `specHash`; unit tests `TestSpecHashCoversGitSettings`, `TestSpecHashWithoutGitIsUnchanged`). Providers without a proxy URL change nothing. Without providers the hash equals the formula from before the feature, so an upgrade that changes nothing else replaces no idle instance (GIT-13). Claimed pods are never replaced and keep the hosts they started with.
@@ -40,7 +43,7 @@ Never print or record a token, a code, the `state`, a cookie, or the decrypted c
 Safety: prod-safe
 Automated: none (the e2e suite runs the whole suite with the feature off first)
 Steps: on an installation without `gitAccounts.providers`: `k get deploy,svc,networkpolicy,pdb -l app.kubernetes.io/component=git-proxy`; `k get secret -l eduide.github.io/component=git-account`; `k get cm $P-config -o json | jq -r '.data["config.yaml"]' | yq -o json | jq 'has("gitAccounts")'`; the service start log line with `git_providers`; `GET /api/v1/status`; anonymous probe: `curl -s -o /dev/null -w '%{http_code}\n' -X POST $LANDING/api/v1/git/preflight` and `curl -s -o /dev/null -w '%{http_code}\n' $LANDING/api/v1/git/providers`; with a user token `GET /api/v1/git/providers` and `POST /api/v1/git/preflight`.
-Expect: no `git-proxy` objects, no git-account Secret, no `gitAccounts` key in the config, `git_providers: 0` in the log; `status` has no `gitProviders`; the provider list is an empty array; the anonymous `POST` to the preflight answers 401 (a `GET` answers 405, so it is no probe) and the anonymous `GET` of the provider list 401; with a token the preflight answers 404 `not-found` and the landing page still launches a link with a `GIT_URI`; the landing page shows no "Git accounts" section.
+Expect: no `git-proxy` objects, no git-account Secret, no `gitAccounts` key in the config, `git_providers: 0` in the log; `status` has no `gitProviders`; the provider list is an empty array; the anonymous `POST` to the preflight answers 401 (a `GET` answers 405, so it is no probe) and the anonymous `GET` of the provider list 401; with a token the preflight answers 404 `not-found` and the landing page still launches a link with a `GIT_URI`; the profile menu has no "Git accounts" entry and the home page shows no "Your repositories".
 
 ### GIT-02 Start link to a public repository still works
 Safety: test-only
@@ -100,8 +103,8 @@ Cleanup: restore the previous Git settings and deploy again (the idle instances 
 ### GIT-20 Connect (real provider)
 Safety: test-only
 Automated: pw `connect through the page`, go `session with a connected account` (fake provider only)
-Steps: landing page, "Connect" on each provider. The user consents at the provider in the browser pane.
-Expect: the page returns to where it was, the address bar has no `code` or `state`, the provider row shows "Connected as <login>"; one new `git-account-` Secret with the three labels; the service log has no code, state or token; `GET /git/providers` has no token field.
+Steps: profile menu (avatar), "Git accounts", "Connect" on each provider. The user consents at the provider in the browser pane.
+Expect: the page returns to where it was, the address bar has no `code` or `state`, the provider row in the dialog shows "Connected as <login>" and the home page lists the repositories; one new `git-account-` Secret with the three labels; the service log has no code, state or token; `GET /git/providers` has no token field.
 
 ### GIT-21 Connect resumes a pending launch
 Safety: test-only
@@ -124,14 +127,14 @@ Expect: 400 with `git-invalid-state`, `git-state-expired` and `git-denied`. No S
 ### GIT-24 Disconnect
 Safety: test-only
 Automated: go `disconnect`, pw `connect through the page`
-Steps: with a running session of `ft-private`, "Disconnect" on the landing page (the page asks first). Fetch in the session every second.
+Steps: with a running session of `ft-private`, "Disconnect" in the dialog "Git accounts" behind the profile menu (the dialog asks first). Fetch in the session every second.
 Expect: the Secret is gone; the provider's settings page no longer lists the EduIDE authorization (user checks in the browser pane); the session's next private fetch fails with the connect message within 5 seconds; a new session fetch fails the same way.
 
 ### GIT-25 Revocation at the provider
 Safety: test-only
 Automated: go `refresh after the access token expired` (refresh only), unit (`invalid_grant`)
 Steps: connected, revoke the authorization in the provider's settings, then fetch a private repository in a session (GitLab: after the access token expired, or at once for GitHub).
-Expect: the fetch fails with the connect message; the Secret is deleted on that use; the landing page shows "Connect" again. The effect comes within 5 seconds of the next request after a cached answer ends.
+Expect: the fetch fails with the connect message; the Secret is deleted on that use; the dialog and the home page show "Connect" again. The effect comes within 5 seconds of the next request after a cached answer ends.
 
 ### GIT-26 Inactivity expiry
 Safety: test-only, disruptive
@@ -144,6 +147,44 @@ Safety: test-only
 Automated: unit
 Steps: connected as account 1. On the gate ("This repository needs your ... account" or "Connect another account"), choose "Switch account" and cancel at the provider; then do it again and finish with account 2 (sign out at the provider first, it remembers its login).
 Expect: after the cancel the Secret still holds account 1 and `GET /git/providers` still shows its login. After the finish the account is account 2 and the old token is revoked at the provider (user checks the authorized applications). The page tells the user to sign out at the provider to really switch.
+
+## Repository list and accounts dialog
+
+### GIT-63 Repository list is shown and sorted
+Safety: test-only
+Automated: go `repository list after connect` (the listing route against the fake provider)
+Steps: connected, open the home page. Read "Your repositories" and compare it with the provider's own list of the account (user checks in the browser pane, sorted by last activity). Also `GET /api/v1/git/providers/<name>/repositories` from the landing page context (status and field names only). Connect a second provider and reload.
+Expect: the section carries the tag "Experimental"; the rows are the repositories the account can reach, the most recently changed first, each with its full name, "private" for a private one and "active <time>"; `ft-private`, `ft-public` and `ft-other` are among them. At most 100 rows. The route answers 200 with `fullName`, `url`, `private` and `updatedAt` per entry and no token field. With two providers the rows of both are merged and sorted by activity. While loading the page shows "Loading repositories...", and "No repositories found." for an empty account.
+
+### GIT-64 Repository search
+Safety: test-only
+Automated: none
+Steps: type a part of `ft-other` into "Search repositories", in lower and in upper case. Type a string that matches nothing. On GitHub with an account of more than 300 repositories, search for a repository that is not among the 300 most recently pushed ones. Watch the network log while typing.
+Expect: the list narrows to the repositories whose full name contains the text, case-insensitive; "No repositories found." for no match. With fewer than 100 repositories the page filters the list itself and makes no new call while typing. With a full list it asks the service with `q=` after about 300 ms. On GitHub the search covers the 300 most recently pushed repositories only, so the older repository is not found (the limit is documented for students).
+
+### GIT-65 A click starts a session with that repository
+Safety: test-only
+Automated: none
+Steps: click the row of `ft-private`. Choose a template in "Open <repo>". Then revoke the account at the provider in a second tab and click the row again in the stale list.
+Expect: the address is `/?gitUri=<url>`, the page shows "Open <repo>" with "Choose a template for this repository." and the listed templates whose `injectableKeys` contain `GIT_URI`. The pick starts a session that clones `ft-private` (the preflight runs as for a start link, GIT-80). After the revocation the page shows "This repository needs your <name> account" instead of a failed clone.
+
+### GIT-66 No list without a connected account
+Safety: test-only
+Automated: go `repository list needs an account` (409 `git-not-connected`)
+Steps: disconnected, open the home page. Then `GET /api/v1/git/providers/<name>/repositories` from the landing page context.
+Expect: "Your repositories" shows no repositories, only "Connect a Git account to see your repositories here and open them in EduIDE." and a "Connect <name>" button per provider. The route answers 409 with the code `git-not-connected`. "Connect <name>" leads to the provider's consent screen as in GIT-20.
+
+### GIT-67 Accounts dialog is behind the profile menu
+Safety: test-only
+Automated: none
+Steps: look at the home page for a "Git accounts" section. Click the avatar (top right). Choose "Git accounts". Connect, then "Disconnect" and confirm, then close the dialog. Switch the page language to German once.
+Expect: the home page has no section with the connect and disconnect buttons of the accounts. The menu has the entry "Git accounts" (German: "Git-Konten"), only when the installation has providers. The dialog "Git accounts" carries the tag "Experimental" and has one row per provider: "Connect", or "Connected as <login>" with "Disconnect". "Disconnect" asks "Disconnect <name>?" first. After the disconnect the row says "Not connected", the Secret is gone (GIT-24) and the home page list is replaced by the connect hint (GIT-66).
+
+### GIT-68 Listing does not extend the inactivity expiry
+Safety: test-only, disruptive
+Automated: none (unit coverage of `TokenWithoutUse` only)
+Steps: connected, no session used the account. Note the annotation `eduide.github.io/git-last-used` of the `git-account-` Secret (the value is a time, not a secret). Open the home page and search a few times so the list is called. Read the annotation again. For the full effect set `inactivityExpiry` of the provider to a short value as in GIT-26, only open the home page (no session, no preflight) until the value would have passed, then wait for the sweep, and restore the value.
+Expect: the annotation does not change after listing. The account expires after `inactivityExpiry` although the list was loaded in between. A preflight or a session start still counts as a use (GIT-26).
 
 ## Clone, fetch and push in a session
 
@@ -180,7 +221,7 @@ Expect: the clone of `ft-private` is refused with the approval message (the sess
 ### GIT-35 Connect inside a running session
 Safety: test-only
 Automated: go `session without an account` (public only)
-Steps: connected, start a session from `ft-private`, then disconnect on the landing page. In the terminal `git fetch` fails with the connect message. Connect again in another tab and repeat `git fetch`.
+Steps: connected, start a session from `ft-private`, then disconnect in the dialog "Git accounts". In the terminal `git fetch` fails with the connect message. Connect again in another tab and repeat `git fetch`.
 Expect: the first fetch fails with "Connect your <displayName> account to open this repository: <landing URL>". The second works without a restart, within 3 seconds of the connect.
 
 ### GIT-36 Public repositories without an account
@@ -221,19 +262,19 @@ The approvals of these tests need approval mode `write` (the default) unless a t
 Safety: test-only
 Automated: go `second private repository is refused with an approval link`
 Steps: connected, session of `ft-private`. `git clone` of `ft-other`; then in a clone of a public repository `git push`.
-Expect: the first message ends in a link `https://<hosts.service>/?session=<session>&approveRepo=<url-encoded https URL of ft-other>&access=read`, the push message has `access=write`. The link holds no token, code or state.
+Expect: the first message ends in a link `https://<hosts.service>/?session=<session>&approveRepo=<url-encoded https URL of ft-other>&access=write` (approval mode `write`), the push message has `access=write` too. The link holds no token, code or state.
 
-### GIT-71 Approve read, then clone
+### GIT-71 Approve, then clone
 Safety: test-only
 Automated: go `approve read, then write`, pw `the approval page approves only after a click`
-Steps: open the read link of GIT-70 in the browser pane as the session owner. Check the page, click "Allow". Repeat the `git clone` of `ft-other` in the terminal. Then `git push` in that clone.
-Expect: the page says "Repeat the Git command in your IDE."; the clone works within 5 seconds; the push is refused with a new link (`access=write`). `GET /sessions/<name>/git/repositories` lists the repository with access `read`. One audit line `git repository approved` in the service log.
+Steps: open the link of GIT-70 in the browser pane as the session owner. Check the page, click "Allow". Repeat the `git clone` of `ft-other` in the terminal.
+Expect: the page says "Approved. You can go back to the IDE and repeat the Git command."; the clone works within 5 seconds. `GET /sessions/<name>/git/repositories` lists the repository with access `write` (see GIT-69). One audit line `git repository approved` in the service log.
 
-### GIT-72 Approve write, then push
+### GIT-72 Push after the approval
 Safety: test-only
 Automated: go `approve read, then write`
-Steps: open the write link of GIT-71, click "Allow", commit a file in the clone of `ft-other`, `git push`.
-Expect: the push works within 5 seconds, the commit shows on the provider, one push line in the git-proxy log. The approval is raised, not duplicated (approving again is idempotent).
+Steps: after GIT-71, commit a file in the clone of `ft-other`, `git push`. Open the link again and click "Allow" a second time.
+Expect: the push works within 5 seconds without a second approval, the commit shows on the provider, one push line in the git-proxy log. The approval is raised, not duplicated (approving again is idempotent).
 
 ### GIT-73 Remove an approval
 Safety: test-only
@@ -263,7 +304,7 @@ Expect: B gets a problem (`not-found`), never the approvals of A. A `PUT` for a 
 Safety: test-only
 Automated: pw `the approval page approves only after a click`
 Steps: open the link as the owner. Read the page. Reload it. Close it without a click.
-Expect: the page shows the environment (title or template, start time), the repository, "Read (clone and fetch)" or "Read and push", the sentence that the student should allow only a request just made themselves, and "Allow" and "Decline". Opening the link approved nothing (the list is empty). An approval link never starts a launch.
+Expect: the page "Allow Git access for a session?" shows the session (title or template, start time), the repository, the "Requested access" as "Read and write (clone, fetch and push)" ("Read (clone and fetch)" in mode `read`) and no choice of access, the sentence that the student should allow only a request just made themselves, and "Allow" and "Decline". Opening the link approved nothing (the list is empty). An approval link never starts a launch.
 
 ### GIT-78 Malformed links are refused
 Safety: test-only
@@ -276,6 +317,30 @@ Safety: test-only
 Automated: go `pod cannot approve`
 Steps: in the IDE container: `curl -m 5 -X PUT` the public route of the service for the session's repositories with no token, and with a made-up bearer; `curl` the git-proxy with the loopback agent path (`http://127.0.0.1:8082/git/<host>/...`) for the refused repository.
 Expect: no connection (the egress deny list) or 401, never 2xx. Afterwards the approval list is still empty. The authorize call is not reachable from the pod (GIT-53).
+
+### GIT-69 Approval grants write in mode `write`
+Safety: test-only
+Automated: go `approve read, then write` (the old two step flow, to be adjusted), pw `the approval page approves only after a click`
+Steps: mode `write` (default), session of `ft-private` with a connected account. `git clone` of `ft-other`, open the link, read the page, click "Allow". Then commit in the clone and `git push`. Read `GET /sessions/<name>/git/repositories`.
+Expect: the link has `access=write`. The page shows "Requested access: Read and write (clone, fetch and push)" and no choice. After "Allow" the page says "Approved. You can go back to the IDE and repeat the Git command." The clone and the push both work within 5 seconds without a second approval. The list shows the repository with access `write`. A tab that the IDE opened (GIT-94) closes itself after the approval; a tab you opened yourself stays and shows the text.
+
+### GIT-84 Approval grants read in mode `read`
+Safety: test-only, disruptive
+Automated: unit (`mayUseCredential` per mode)
+Steps: set `gitAccounts.approval.mode: read` as in GIT-74 and wait for the service rollout. Repeat the clone of `ft-other`, open the link, click "Allow", clone again, commit and `git push`. Restore the value.
+Expect: the link has `access=read`. The page shows "Requested access: Read (clone and fetch)". A link edited to `access=write` shows the same read text, and "Allow" approves read only (the page asks for what the mode allows, whatever the link says). The clone works. The list shows access `read`. The push is refused with the message without a link ("EduIDE only pushes to ...").
+
+### GIT-85 Allow is disabled for one second
+Safety: test-only
+Automated: none
+Steps: open an approval link in the browser pane and read the state of "Allow" right after the page appears (read the accessibility tree twice, one second apart, or click at once). Switch to another tab for 5 seconds and come back. Open the page in a background tab and bring it to the front.
+Expect: "Allow" is disabled while the lists load and for one second after the page shows or gets the focus, then it becomes enabled. A click during that time approves nothing (the list stays empty). "Decline" is not delayed.
+
+### GIT-86 At most 4 pending approval notices
+Safety: test-only
+Automated: unit `TestApprovalNoticesAreBoundedAndNeverEvictOthers`
+Steps: IDE image with `eduide-session` 0.3.0, session with approval mode `write`. In the terminal clone 6 distinct repositories that need an approval (for example `ft-other` and five more of the account). Do not approve any. Poll the agent as the extension does: `curl -s -m 5 'http://127.0.0.1:8082/v1/session?approvals=1' | jq '[.notices[] | select(.kind=="git-approval")] | length'` (use the poll route that the extension uses, check the path in the agent API first). Then trigger an idle warning (let the activity monitor warn) and poll again.
+Expect: 4 `git-approval` notices at most, one per distinct link (the same repository twice gives one). The IDE shows at most 4 "Approve" notices. The idle or max warning still arrives and is not evicted by the approval notices. Without `approvals=1` the poll holds no `git-approval` notice.
 
 ## Preflight and template picker
 
@@ -451,7 +516,7 @@ Expect: disconnected: the landing page asks to connect, then starts the session 
 
 ## Scorpio in a real IDE
 
-These tests need an IDE image with Scorpio 3.5.0 or later and the `eduide-session` extension that writes the `insteadOf` entries (check `status.image.version` of the template and the extension version in the IDE). The e2e suite uses a fake IDE and covers none of them. If the IDE is older, record `blocked` with the version.
+These tests need an IDE image with Scorpio 3.5.0 or later and the `eduide-session` extension that writes the `insteadOf` entries (GIT-94 needs `eduide-session` 0.3.0, GIT-95 an older one) (check `status.image.version` of the template and the extension version in the IDE). The e2e suite uses a fake IDE and covers none of them. If the IDE is older, record `blocked` with the version.
 
 Where the plugins are: `/home/theia/plugins/<id>/extension/package.json` (not `/home/theia/plugins/<id>/package.json`). Read name and version with `k exec <pod> -c ide -- sh -c 'for f in /home/theia/plugins/*/extension/package.json; do echo "$f"; grep -m2 -E "^  \"(name|version)\"" "$f"; done'`. The Scorpio folder is `scorpio` and its package name is `artemis-scorpio`; the session extension is `eduide-session`. Expected on the IDE images `pr-251` (run of 2026-11-25): `eduide-session` 0.2.0, `artemis-scorpio` 3.5.0-rc.1. Record the versions found.
 
@@ -479,6 +544,18 @@ Automated: none
 Steps: session with a persistent workspace from `ft-private`, commit locally, stop the session (release), start it again from the landing page without a link.
 Expect: the IDE opens the existing workspace (no second clone, no clone error, local commit still there), `git pull` and `git push` work, `.git/config` shows `https://<host>/...`.
 
+### GIT-94 The IDE shows a notice with an "Approve" button
+Safety: test-only
+Automated: none
+Steps: IDE image with `eduide-session` 0.3.0 (check the version as above), approval mode `write`, session of `ft-private`. In the IDE terminal `git clone` of `ft-other`. Click "Approve" in the IDE notice. Click "Allow" on the page that opens. Go back to the IDE and repeat the clone.
+Expect: the terminal prints the message with the link as before. The IDE also shows a notice "Allow this session to read and push to <repo>?" with the button "Approve". The button opens the approval page in a new browser tab, not inside the IDE. After "Allow" the tab closes itself, and the repeated clone works within 5 seconds. The approval page is never embedded in the IDE.
+
+### GIT-95 No notice with an older IDE image
+Safety: test-only
+Automated: unit `TestApprovalNoticesOnlyForCallersThatAskForThem`
+Steps: IDE image with `eduide-session` 0.2.0 (for example the image of an older template), approval mode `write`, session of `ft-private`. `git clone` of `ft-other`. Poll the agent without `approvals=1`.
+Expect: the terminal message with the link appears and works as in GIT-70. The IDE shows no notice and no idle warning because of the approval. The poll holds no `git-approval` notice.
+
 ## Exploration
 
 - Branches and tags as `gitRef` once the templates accept `GIT_REF`.
@@ -499,5 +576,7 @@ Expect: the IDE opens the existing workspace (no second clone, no clone error, l
 - What the agent answers for an unknown host (GIT-43): the ADR says only provider hosts, the exact status is not stated.
 - What Scorpio does with the credentials in an Artemis `GIT_URI` in a real IDE (ADR: not verified).
 - The Scorpio behaviour of GIT-91 to GIT-93 (message with "Open", "Retry", workspace reuse): taken from the brief for Scorpio 3.5.0 and EduIDE/scorpio PR 239, not from the control plane sources.
+- The poll route and field names of GIT-86 (the agent API at `api/agent/v1.yaml`), and that a nonexistent repository gives the approval message as a private one does.
+- The IDE notice of GIT-94 and GIT-95 (text and "Approve" button): taken from the control plane sources and CHANGELOG, not from the extension code.
 - The rate of the per-user limits (it is the launch rate, `rateLimit.launchesPerMinute`).
 - Whether the real extension strips the login cookies as GIT-58 expects in a real IDE (the e2e test checks the fake IDE).
