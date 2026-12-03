@@ -65,6 +65,10 @@ eduide-control-plane:
       issuerURL: https://keycloak.aet.cit.tum.de/realms/tum
       clientIDs: [eduide]
       gatewayClientID: eduide
+      # Admin panel: client role eduide-admin on client eduide in the realm.
+      admin: {rolePath: resource_access.eduide.roles, role: eduide-admin}
+    admin:
+      prometheusURL: http://rancher-monitoring-prometheus.cattle-monitoring-system:9090
     allowedHosts:
     - github.com
     - gitlab.com
