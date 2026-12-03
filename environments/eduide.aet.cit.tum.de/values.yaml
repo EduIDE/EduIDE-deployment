@@ -243,13 +243,26 @@ eduide-landing-page:
 
         ## 5. Wissenschaftliche Nutzung / Scientific Use
 
-        Anonymisierte Nutzungsdaten dieser Installation können für wissenschaftliche
-        Forschungsprojekte und daraus hervorgehende Veröffentlichungen ausgewertet
-        werden. Ein Rückschluss auf einzelne Personen ist dabei nicht möglich.
+        Diese Installation dient auch der Forschung. Ihre Nutzungsdaten werden für
+        wissenschaftliche Forschungsprojekte der TUM zur Weiterentwicklung von Lehre und
+        Plattform ausgewertet und in daraus hervorgehenden Veröffentlichungen verwendet.
 
-        Anonymised usage data from this installation may be analysed for scientific
-        research projects and the publications arising from them. It cannot be traced
-        back to an individual.
+        Ausgewertet werden ausschließlich zusammengefasste Kennzahlen je IDE-Typ: wie
+        viele Sitzungen gestartet werden, wie lange ihr Start dauert, wie lange und aus
+        welchem Grund sie enden, sowie ihr Speicher- und Rechenzeitverbrauch. Diese Daten
+        enthalten keine Benutzer-, Sitzungs- oder Gerätekennung; ein Rückschluss auf
+        einzelne Personen ist nicht möglich. Inhalte Ihrer Sitzungen und Dateien werden
+        dafür nicht verwendet.
+
+        This installation also serves research. Its usage data is analysed for scientific
+        research projects of TUM to improve teaching and the platform, and is used in the
+        publications arising from them.
+
+        Only aggregated figures per IDE type are analysed: how many sessions start, how
+        long their start takes, how long they last and why they end, and their memory and
+        CPU usage. This data contains no user, session or device identifier and cannot be
+        traced back to an individual. The content of your sessions and files is not used
+        for this purpose.
 
         ## 6. Empfänger / Recipients
 
