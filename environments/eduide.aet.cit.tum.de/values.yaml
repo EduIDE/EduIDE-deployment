@@ -194,14 +194,16 @@ eduide-landing-page:
 
         ## 1. Verantwortliche Stelle / Data Controller
 
-        Verantwortlich im Sinne der DSGVO ist Technische Universität München (TUM),
-        vertreten durch Prof. Dr. Stephan Krusche, Boltzmannstrasse 3, 85748 Garching.
-        Bei datenschutzrechtlichen Fragen wenden Sie sich bitte an:
-        support.aet@xcit.tum.de
+        Verantwortlich im Sinne der DSGVO ist die Technische Universität München (TUM),
+        Arcisstraße 21, 80333 München, Telefon +49-(0)89-289-01, poststelle@tum.de.
+        Ansprechpartner für diese Installation ist Prof. Dr. Stephan Krusche,
+        Boltzmannstraße 3, 85748 Garching. Bei datenschutzrechtlichen Fragen wenden Sie
+        sich bitte an: support.aet@xcit.tum.de
 
-        The data controller within the meaning of the GDPR is Technische Universität
-        München (TUM), represented by Prof. Dr. Stephan Krusche, Boltzmannstrasse 3,
-        85748 Garching. For data protection enquiries please contact:
+        The data controller within the meaning of the GDPR is the Technical University of
+        Munich (TUM), Arcisstraße 21, 80333 Munich, telephone +49-(0)89-289-01,
+        poststelle@tum.de. The contact for this installation is Prof. Dr. Stephan Krusche,
+        Boltzmannstraße 3, 85748 Garching. For data protection enquiries please contact:
         support.aet@xcit.tum.de
 
         ## 2. Verarbeitete Daten / Data Processed
@@ -210,11 +212,13 @@ eduide-landing-page:
         - **Sitzungsdaten:** Workspace-Kennung, IDE-Typ, Zeitstempel der letzten Aktivität; gespeichert in Kubernetes-Custom-Resources für das automatische Sitzungs-Timeout.
         - **Startdaten:** Git-Benutzername, Git-E-Mail und Repository-Adresse, bei Artemis-Aufgaben samt temporärem VCS-Zugriffstoken; für die Dauer der Sitzung in einem Kubernetes-Secret gespeichert und mit der Sitzung gelöscht.
         - **Server-Logs:** IP-Adresse und Anfrage-Zeitstempel (Standard-HTTP-Logs) in der TUM-Infrastruktur.
+        - **Cookies:** ausschließlich technisch notwendige Cookies für die Anmeldung; sie werden beim Abmelden oder mit Ablauf ihrer Gültigkeit gelöscht. Es gibt keine Cookies für Tracking oder Werbung. Technisch notwendige Cookies bedürfen keiner Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG).
 
         - **Login data:** Email address and username from the TUM SSO/Keycloak login. Your user identifier is stored as the owner of the session and of a workspace and deleted with the session or the workspace.
         - **Session data:** Workspace identifier, IDE type, last-activity timestamp; stored in Kubernetes custom resources for automatic session timeout.
         - **Launch data:** Git username, Git email and repository address, for Artemis exercises including a temporary VCS access token; stored in a Kubernetes Secret for the duration of the session and deleted with it.
         - **Server logs:** IP address and request timestamps (standard HTTP logs) within TUM infrastructure.
+        - **Cookies:** technically necessary cookies for the login only; they are deleted on logout or when they expire. No cookies are used for tracking or advertising. Technically necessary cookies do not require consent (§ 25(2) no. 2 TDDDG).
 
         ## 3. Zweck der Verarbeitung / Purpose
 
@@ -231,10 +235,10 @@ eduide-landing-page:
 
         Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. e DSGVO i.V.m.
         Art. 4 Abs. 1 BayDSG (öffentliche Aufgabe der Hochschullehre). Ergänzend gilt
-        das Bayerische Hochschulinnovationsgesetz (BayHIG).
+        Art. 84 des Bayerischen Hochschulinnovationsgesetzes (BayHIG).
 
         Processing is based on Art. 6(1)(e) GDPR in conjunction with Art. 4(1) BayDSG
-        (public task of university teaching). The Bayerisches
+        (public task of university teaching). Art. 84 of the Bayerisches
         Hochschulinnovationsgesetz (BayHIG) applies additionally.
 
         ## 5. Wissenschaftliche Nutzung / Scientific Use
@@ -273,6 +277,8 @@ eduide-landing-page:
         - Sie haben das Recht auf Auskunft (Art. 15 DSGVO).
         - Werden unrichtige personenbezogene Daten verarbeitet, steht Ihnen ein Recht auf Berichtigung zu (Art. 16 DSGVO).
         - Liegen die gesetzlichen Voraussetzungen vor, können Sie die Löschung oder Einschränkung der Verarbeitung verlangen (Art. 17 und 18 DSGVO).
+        - Sie können der Verarbeitung aus Gründen, die sich aus Ihrer besonderen Situation ergeben, jederzeit widersprechen (Art. 21 Abs. 1 DSGVO).
+        - Sie haben das Recht, sich beim Bayerischen Landesbeauftragten für den Datenschutz zu beschweren: Postfach 22 12 19, 80502 München; Wagmüllerstraße 18, 80538 München; Telefon 089 212672-0; poststelle@datenschutz-bayern.de; https://www.datenschutz-bayern.de/
 
         Insofar as we process personal data from you, you are entitled to the following
         rights as a data subject:
@@ -280,9 +286,15 @@ eduide-landing-page:
         - You have the right of access (Art. 15 GDPR).
         - If incorrect personal data is processed, you have the right to rectification (Art. 16 GDPR).
         - If the legal requirements are met, you may request the deletion or restriction of processing (Art. 17 and 18 GDPR).
+        - You may object to the processing at any time on grounds relating to your particular situation (Art. 21(1) GDPR).
+        - You have the right to lodge a complaint with the Bavarian State Commissioner for Data Protection: Postfach 22 12 19, 80502 Munich; Wagmüllerstraße 18, 80538 Munich; telephone 089 212672-0; poststelle@datenschutz-bayern.de; https://www.datenschutz-bayern.de/
 
         ## 9. Datenschutzbeauftragter / Data Protection Officer
 
-        Den Datenschutzbeauftragten erreichen Sie unter: datenschutz(at)tum.de
+        Den Datenschutzbeauftragten der Technischen Universität München erreichen Sie
+        unter: Arcisstraße 21, 80333 München, Telefon 089/289-17052,
+        beauftragter@datenschutz.tum.de, https://www.datenschutz.tum.de/
 
-        The Data Protection Officer can be reached at: datenschutz(at)tum.de
+        The data protection officer of the Technical University of Munich can be reached
+        at: Arcisstraße 21, 80333 Munich, telephone 089/289-17052,
+        beauftragter@datenschutz.tum.de, https://www.datenschutz.tum.de/
