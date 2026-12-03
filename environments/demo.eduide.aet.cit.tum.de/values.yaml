@@ -63,6 +63,20 @@ eduide-control-plane:
     - github.com
     - gitlab.com
     - codeberg.org
+    # Git accounts (experimental): users connect their GitHub account once and
+    # start sessions from their private repositories. OAuth App "EduIDE Demo" of
+    # the EduIDE organisation; the Secret git-oauth is created by hand
+    # (docs: admins/platform/git-accounts). An account nobody used for 30 days
+    # is revoked and deleted.
+    gitAccounts:
+      providers:
+      - name: github
+        type: github
+        host: github.com
+        displayName: GitHub
+        clientID: Ov23li5av5W6AzEbooBn
+        clientSecretRef: {name: git-oauth, key: github}
+        inactivityExpiry: 720h
     placement:
       # Pulls the IDE and agent images onto the node ahead of the first start.
       prepull: {enabled: true}
@@ -118,3 +132,12 @@ eduide-landing-page:
         files live only as long as the session and are deleted with it, and
         nothing is kept afterwards. Anonymised usage data from this
         installation is evaluated for research.
+
+        Git accounts (optional, experimental): if you connect a GitHub
+        account, this installation stores your GitHub user name and an
+        access token for your repositories, encrypted, so sessions can
+        clone and push for you. The token never reaches the session. You
+        can disconnect the account at any time in the menu "Git accounts";
+        this deletes the token here and revokes it at GitHub. An account
+        that no session used for 30 days is revoked and deleted
+        automatically.
