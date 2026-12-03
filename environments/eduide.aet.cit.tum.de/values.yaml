@@ -275,11 +275,11 @@ eduide-landing-page:
         ## 7. Speicherdauer / Retention
 
         - Eine Sitzung endet automatisch nach 60 Minuten ohne Aktivität, spätestens nach 24 Stunden. Sitzungsdaten werden dabei gelöscht.
-        - Legen Sie einen Workspace an, bleiben dessen Daten über das Sitzungsende hinaus erhalten laufen 90 Tage nach der letzten Sitzung ab und werden einen Tag später gelöscht.
+        - Legen Sie einen Workspace an, bleiben dessen Daten über das Sitzungsende hinaus erhalten. Er läuft 90 Tage nach der letzten Sitzung ab und wird einen Tag später gelöscht.
         - Server-Logs werden nach spätestens 90 Tagen gelöscht.
 
         - A session ends automatically after 60 minutes without activity, and after 24 hours at the latest. Session data is deleted at that point.
-        - If you create a workspace, its data is kept beyond the end of the session expires 90 days after the last session and is deleted one day later.
+        - If you create a workspace, its data is kept beyond the end of the session. It expires 90 days after the last session and is deleted one day later.
         - Server logs are deleted after at most 90 days.
 
         ## 8. Betroffenenrechte / Your rights
