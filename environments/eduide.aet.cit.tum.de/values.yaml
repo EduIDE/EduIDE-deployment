@@ -177,8 +177,8 @@ eduide-landing-page:
 
         Our own content is to be distinguished from cross-references ("links") to
         websites of other providers. These links only provide access for using
-        third-party content in accordance with section 8 of the German telemedia act
-        (TMG). Prior to providing links to other websites, we review third-party
+        third-party content in accordance with section 7 of the German digital services act
+        (DDG). Prior to providing links to other websites, we review third-party
         content for potential civil or criminal liability. However, a continuous review
         of third-party content for changes is not possible, and therefore we cannot
         accept any responsibility. For illegal, incorrect, or incomplete content,
@@ -206,12 +206,12 @@ eduide-landing-page:
 
         ## 2. Verarbeitete Daten / Data Processed
 
-        - **Anmeldedaten:** E-Mail-Adresse und Benutzername aus dem TUM-SSO/Keycloak-JWT; nur im Arbeitsspeicher während der Sitzung.
+        - **Anmeldedaten:** E-Mail-Adresse und Benutzername aus dem TUM-SSO/Keycloak-Login. Ihre Benutzerkennung wird als Eigentümer der Sitzung und eines Workspace gespeichert und mit der Sitzung bzw. dem Workspace gelöscht.
         - **Sitzungsdaten:** Workspace-Kennung, IDE-Typ, Zeitstempel der letzten Aktivität; gespeichert in Kubernetes-Custom-Resources für das automatische Sitzungs-Timeout.
         - **Startdaten:** Git-Benutzername, Git-E-Mail und Repository-Adresse, bei Artemis-Aufgaben samt temporärem VCS-Zugriffstoken; für die Dauer der Sitzung in einem Kubernetes-Secret gespeichert und mit der Sitzung gelöscht.
         - **Server-Logs:** IP-Adresse und Anfrage-Zeitstempel (Standard-HTTP-Logs) in der TUM-Infrastruktur.
 
-        - **Login data:** Email address and username from TUM SSO/Keycloak JWT; held in memory during the session only.
+        - **Login data:** Email address and username from the TUM SSO/Keycloak login. Your user identifier is stored as the owner of the session and of a workspace and deleted with the session or the workspace.
         - **Session data:** Workspace identifier, IDE type, last-activity timestamp; stored in Kubernetes custom resources for automatic session timeout.
         - **Launch data:** Git username, Git email and repository address, for Artemis exercises including a temporary VCS access token; stored in a Kubernetes Secret for the duration of the session and deleted with it.
         - **Server logs:** IP address and request timestamps (standard HTTP logs) within TUM infrastructure.
@@ -258,11 +258,11 @@ eduide-landing-page:
         ## 7. Speicherdauer / Retention
 
         - Eine Sitzung endet automatisch nach 60 Minuten ohne Aktivität, spätestens nach 24 Stunden. Sitzungsdaten werden dabei gelöscht.
-        - Legen Sie einen Workspace an, bleiben dessen Daten über das Sitzungsende hinaus erhalten und werden 90 Tage nach der letzten Sitzung gelöscht.
+        - Legen Sie einen Workspace an, bleiben dessen Daten über das Sitzungsende hinaus erhalten laufen 90 Tage nach der letzten Sitzung ab und werden einen Tag später gelöscht.
         - Server-Logs werden nach spätestens 90 Tagen gelöscht.
 
         - A session ends automatically after 60 minutes without activity, and after 24 hours at the latest. Session data is deleted at that point.
-        - If you create a workspace, its data is kept beyond the end of the session and is deleted 90 days after the last session.
+        - If you create a workspace, its data is kept beyond the end of the session expires 90 days after the last session and is deleted one day later.
         - Server logs are deleted after at most 90 days.
 
         ## 8. Betroffenenrechte / Your rights

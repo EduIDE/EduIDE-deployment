@@ -180,8 +180,8 @@ eduide-landing-page:
 
         Our own content is to be distinguished from cross-references ("links") to
         websites of other providers. These links only provide access for using
-        third-party content in accordance with section 8 of the German telemedia act
-        (TMG). Prior to providing links to other websites, we review third-party
+        third-party content in accordance with section 7 of the German digital services act
+        (DDG). Prior to providing links to other websites, we review third-party
         content for potential civil or criminal liability. However, a continuous review
         of third-party content for changes is not possible, and therefore we cannot
         accept any responsibility. For illegal, incorrect, or incomplete content,
@@ -209,13 +209,13 @@ eduide-landing-page:
 
         ## 2. Verarbeitete Daten / Data Processed
 
-        - **Anmeldedaten:** E-Mail-Adresse und Benutzername aus dem Keycloak-Login; nur im Arbeitsspeicher während der Sitzung.
+        - **Anmeldedaten:** E-Mail-Adresse und Benutzername aus dem Keycloak-Login. Ihre Benutzerkennung wird als Eigentümer der Sitzung gespeichert und mit der Sitzung gelöscht.
         - **Sitzungsdaten:** Workspace-Kennung, IDE-Typ, Zeitstempel der letzten Aktivität; gespeichert in Kubernetes-Custom-Resources für das automatische Sitzungs-Timeout.
         - **Startdaten:** Git-Benutzername, Git-E-Mail und Repository-Adresse; für die Dauer der Sitzung in einem Kubernetes-Secret gespeichert und mit der Sitzung gelöscht.
         - **Git-Konten (optional, experimentell):** Wenn Sie ein GitHub-Konto verbinden, speichert diese Installation Ihren GitHub-Benutzernamen und ein Zugriffstoken für Ihre Repositories, verschlüsselt, damit Sitzungen für Sie klonen und pushen können. Das Token gelangt nie in die Sitzung.
         - **Server-Logs:** IP-Adresse und Anfrage-Zeitstempel (Standard-HTTP-Logs) in der TUM-Infrastruktur.
 
-        - **Login data:** Email address and username from the Keycloak login; held in memory during the session only.
+        - **Login data:** Email address and username from the Keycloak login. Your user identifier is stored as the owner of the session and deleted with it.
         - **Session data:** Workspace identifier, IDE type, last-activity timestamp; stored in Kubernetes custom resources for automatic session timeout.
         - **Launch data:** Git username, Git email and repository address; stored in a Kubernetes Secret for the duration of the session and deleted with it.
         - **Git accounts (optional, experimental):** If you connect a GitHub account, this installation stores your GitHub user name and an access token for your repositories, encrypted, so sessions can clone and push for you. The token never reaches the session.
