@@ -12,6 +12,7 @@ chat channel.
 | ServiceMonitor for cert-manager | same, when the cluster sets `spec.monitorCertManager` |
 | Four Grafana dashboards | same |
 | PrometheusRule and AlertmanagerConfig | same, when the cluster sets `spec.alerting.enabled` |
+| Jaeger for traces | **by hand**, per environment, from [`reference/jaeger.yaml`](reference/jaeger.yaml). Runs in `eduide-test3` (stud) and `eduide-demo` (parma) |
 
 The values used for the manual kube-prometheus-stack install are preserved at
 [`reference/kube-prometheus-stack-values.yaml`](reference/kube-prometheus-stack-values.yaml)
@@ -64,6 +65,18 @@ cluster actually monitors, derived from the environments. It used to be a
 hand-written list, which went stale the moment the environments were renamed:
 it still offered `theia`, `theia-staging` and `test1`, none of which exist, so
 every panel was empty whatever you picked.
+
+## Traces
+
+Traces go by OTLP to a Jaeger v2 in the environment's own namespace, so the
+chart's NetworkPolicies need no change. Apply
+[`reference/jaeger.yaml`](reference/jaeger.yaml) as its header says and set
+`eduide-control-plane.config.telemetry.otlpEndpoint` to
+`jaeger-collector.<namespace>:4317`. Without that value the control plane
+exports no traces; the service logs `otlp_endpoint_set` at start. Jaeger is
+not public: open the UI with
+`kubectl -n <namespace> port-forward svc/jaeger-collector 16686:16686`.
+Spans are kept 7 days.
 
 ## Usage data is archived
 
