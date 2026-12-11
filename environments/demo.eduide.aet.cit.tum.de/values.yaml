@@ -59,6 +59,9 @@ eduide-control-plane:
       admin: {rolePath: resource_access.eduide.roles, role: eduide-admin}
     admin:
       prometheusURL: http://rancher-monitoring-prometheus.cattle-monitoring-system:9090
+    telemetry:
+      # Jaeger in this namespace (docs/reference/jaeger.yaml), set up by hand.
+      otlpEndpoint: jaeger-collector.eduide-demo:4317
     allowedHosts:
     - github.com
     - gitlab.com
