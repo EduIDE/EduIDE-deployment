@@ -12,7 +12,7 @@ chat channel.
 | ServiceMonitor for cert-manager | same, when the cluster sets `spec.monitorCertManager` |
 | Four Grafana dashboards | same |
 | PrometheusRule and AlertmanagerConfig | same, when the cluster sets `spec.alerting.enabled` |
-| Jaeger for traces | **by hand**, per environment, from [`reference/jaeger.yaml`](reference/jaeger.yaml). Runs in `eduide-test3` (stud) and `eduide-demo` (parma) |
+| Jaeger for traces | **by hand**, per environment, from [`reference/jaeger.yaml`](reference/jaeger.yaml). Runs in `eduide-test3` (stud), `eduide-demo` and `eduide-prod` (parma) |
 
 The values used for the manual kube-prometheus-stack install are preserved at
 [`reference/kube-prometheus-stack-values.yaml`](reference/kube-prometheus-stack-values.yaml)
