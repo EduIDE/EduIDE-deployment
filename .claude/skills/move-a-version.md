@@ -170,6 +170,12 @@ is the one you just merged. Until that run, the environment serves the old
 version with a merged manifest claiming the new one - which is exactly how a
 release looks done and is not.
 
+**Deploy environment** is the one for staging too. There is a dedicated
+**Deploy staging** workflow, and the README sends staging moves there, but it
+pins component image tags and takes no chart version at all - so it cannot move
+a chart. Reach for it when you want an unreleased `latest-<sha>` build on
+staging, not when you want a released chart.
+
 The deploy asserts which cluster it reached before touching anything, shows a
 `helm diff`, and runs `--wait --atomic`. A failed upgrade rolls back on its own.
 
